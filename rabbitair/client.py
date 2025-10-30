@@ -91,7 +91,20 @@ class Client(ABC):
         self._sock.setblocking(False)
         loop = asyncio.get_running_loop()
         host = await self._resolve(self._host)
-        await loop.sock_connect(self._sock, (host, self._port))
+        try:
+            addr_info = await loop.getaddrinfo(
+                host, self._port,
+                family=socket.AF_UNSPEC,
+                type=self._sock.type,
+                proto=self._sock.proto
+            )
+            if addr_info:
+                family, type, proto, canonname, sockaddr = addr_info[0]
+                await loop.sock_connect(self._sock, sockaddr)
+            else:
+                await loop.sock_connect(self._sock, (host, self._port))
+        except OSError:
+            await loop.sock_connect(self._sock, (host, self._port))
 
     def _stop(self) -> None:
         assert self._sock is not None
